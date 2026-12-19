@@ -22,12 +22,17 @@ h1{font:italic 700 44px Georgia,serif;margin:24px 0 0;text-align:center}
 .card.back{background:repeating-linear-gradient(45deg,#7a1f1a,#7a1f1a 4px,#5e1511 4px,#5e1511 8px);border-color:var(--ivory)}
 .card.sel{border-color:var(--sel);transform:translateY(-10px)}
 .card.dim{opacity:.4}
-.card.sm{width:30px;height:43px;font-size:12px;border-radius:4px}
+.card.sm{width:32px;height:46px;font-size:13px;border-radius:4px}
 .card.empty{background:none;box-shadow:none;border:2px dashed #fff4}
-.opp{background:#0003;border-radius:10px;padding:8px;text-align:center;font-size:14px}
+.opps{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.opps.n1 .opp,.opps.n3 .opp:first-child{grid-column:1/-1}
+.opp{background:#0003;border-radius:10px;padding:6px 4px 8px;text-align:center;font-size:13px}
+.slot{position:relative;width:32px;height:69px;flex:none}
+.slot .card{position:absolute;left:0;top:0}
+.slot .card.ovl{top:23px}
 .opp.turn{outline:2px solid var(--brass)}
 .opp.out{opacity:.5}
-.opp .row{margin-top:6px}
+.opp .row{margin-top:4px;gap:6px}
 .mid{display:flex;justify-content:center;align-items:center;gap:22px;padding:8px 0}
 .mid small{display:block;text-align:center;font-size:12px;margin-top:3px;opacity:.8}
 .chip{background:var(--brass);color:var(--ink);border-radius:99px;padding:4px 12px;font-weight:600;font-size:14px;text-align:center}
@@ -175,6 +180,11 @@ function act(a,i){
 function cardH(c,attr,cls){return `<div class="card ${red(c)?'r':''} ${cls||''}" ${attr||''}><span>${RK[c.r]}</span><span>${SU[c.s]}</span></div>`}
 const back=(attr,cls)=>`<div class="card back ${cls||''}" ${attr||''}></div>`;
 
+// each slot: a face-down card with its face-up card laid over the lower half
+const slots=p=>{let h='';const n=Math.max(p.down.length,p.up.length);
+  for(let i=0;i<n;i++)h+=`<div class="slot">${p.down[i]?back('','sm'):''}${p.up[i]?cardH(p.up[i],'','sm'+(p.down[i]?' ovl':'')):''}</div>`;
+  return h};
+
 function render(){
   const A=$('app');
   if(!S){
@@ -191,7 +201,7 @@ function render(){
   }
   const me=S.pl[0],z=zone(me),mine=!S.setup&&!S.over&&S.turn===0&&!me.out,t=topCard();
   const opps=S.pl.slice(1).map((p,k)=>`<div class="opp ${S.turn===k+1&&!S.setup&&!S.over?'turn':''} ${p.out?'out':''}">${p.name}${p.out?' – out':' – '+p.hand.length+' in hand'}
-    <div class="row">${p.down.map(()=>back('','sm')).join('')}${p.up.map(c=>cardH(c,'','sm')).join('')}</div></div>`).join('');
+    <div class="row">${slots(p)}</div></div>`).join('');
   let chip=S.low?'Play 7 or lower':(t&&t.r>0?'Beat '+cn(t)+' or higher':'Anything goes');
   const cls=(c,zn,i)=>{
     if(S.setup)return zn==='hand'&&S.ss===i?'sel':'';
@@ -199,7 +209,7 @@ function render(){
     return (zn!==z||(mine&&!ok(c)))?'dim':'';
   };
   const hint=S.setup?'Tap a hand card, then a face-up card to swap':mine?(z==='down'?'Tap a face-down card to flip it':'Your turn – tap cards of one rank'):S.over||me.out?'':S.pl[S.turn].name+' is playing…';
-  A.innerHTML=`${opps}
+  A.innerHTML=`<div class="opps n${S.pl.length-1}">${opps}</div>
   <div class="mid">
     <div>${S.deck.length?back():'<div class="card empty"></div>'}<small>deck ${S.deck.length}</small></div>
     <div>${S.pile.length?cardH(S.pile[S.pile.length-1]):'<div class="card empty"></div>'}<small>pile ${S.pile.length}</small></div>
