@@ -52,6 +52,25 @@ button:disabled{opacity:.35}
 .over div{background:var(--felt2);border-radius:14px;padding:22px;width:100%;max-width:340px;display:flex;flex-direction:column;gap:12px}
 .over h2{margin:0;font:italic 700 28px Georgia,serif}
 .over p{margin:0}
+.flipov{position:fixed;inset:0;background:#000b;display:flex;align-items:center;justify-content:center;z-index:50;padding:20px}
+.flipbox{display:flex;flex-direction:column;align-items:center;gap:26px;perspective:900px;text-align:center}
+.flipwho{font-size:16px;opacity:.9}
+.flipcard{width:96px;height:138px;position:relative;transform-style:preserve-3d;animation:peel 1.15s cubic-bezier(.45,.05,.3,1) forwards}
+.flipcard .face{position:absolute;left:0;top:0;width:100%;height:100%;font-size:40px;border-radius:9px;backface-visibility:hidden;-webkit-backface-visibility:hidden;box-shadow:0 10px 26px #000a}
+.flipcard .ff{transform:rotateY(180deg)}
+.flipcard .fb::before{content:"";position:absolute;inset:0;border-radius:9px;background:linear-gradient(115deg,transparent 35%,#fff8 50%,transparent 65%);background-size:300% 100%;background-position:120% 0;animation:sheen .9s .1s ease-in-out forwards}
+.verdict{font:italic 700 24px Georgia,serif;opacity:0;animation:fadein .35s 1.2s forwards}
+.verdict.good{color:var(--brass)}
+.verdict.bad{color:#ff9a8f}
+/* peel: the bottom edge lifts off the table, then the card turns over */
+@keyframes peel{
+ 0%{transform:translateY(0) scale(1) rotateX(0) rotateY(0)}
+ 25%{transform:translateY(-8px) scale(1.15) rotateX(42deg) rotateY(0)}
+ 60%{transform:translateY(-14px) scale(1.2) rotateX(30deg) rotateY(-110deg)}
+ 100%{transform:translateY(0) scale(1.2) rotateX(0) rotateY(-180deg)}
+}
+@keyframes sheen{to{background-position:-20% 0}}
+@keyframes fadein{to{opacity:1}}
 </style>
 </head>
 <body>
@@ -124,7 +143,17 @@ function pickup(pi){
   const p=S.pl[pi];p.hand.push(...S.pile);S.pile=[];S.low=false;
   S.msg=p.name+' picked up the pile.';after(pi,false,0);
 }
+// Blind card: show a slow, suspenseful flip first, then apply the result
 function flip(pi,i){
+  if(S.flipC)return;
+  if(S.pl[0].out)return flipResolve(pi,i);   // you're out: skip the show and speed through
+  const p=S.pl[pi],c=p.down[i];
+  S.flipC={c,name:p.name,good:ok(c)};
+  render();
+  const g=S.gid;
+  setTimeout(()=>{if(g!==S.gid)return;S.flipC=null;flipResolve(pi,i)},2200);
+}
+function flipResolve(pi,i){
   const p=S.pl[pi],c=p.down[i];
   if(ok(c))return play(pi,'down',[i]);
   p.down.splice(i,1);p.hand.push(c,...S.pile);S.pile=[];S.low=false;
@@ -160,7 +189,7 @@ function ai(){
 function act(a,i){
   if(a==='new')return newGame(i);
   if(a==='menu'){S=null;return render()}
-  if(!S)return;
+  if(!S||S.flipC)return;
   const me=S.pl[0];
   if(S.setup){
     if(a==='hand')S.ss=S.ss===i?null:i;
@@ -208,7 +237,7 @@ function render(){
     <li>Four of a kind also burns the pile. Last player holding cards is the shithead.</li></ul>`;
     return;
   }
-  const me=S.pl[0],z=zone(me),mine=!S.setup&&!S.over&&S.turn===0&&!me.out,t=topCard();
+  const me=S.pl[0],z=zone(me),mine=!S.setup&&!S.over&&S.turn===0&&!me.out&&!S.flipC,t=topCard();
   const opps=S.pl.slice(1).map((p,k)=>`<div class="opp ${S.turn===k+1&&!S.setup&&!S.over?'turn':''} ${p.out?'out':''}">${p.name}${p.out?' – out':' – '+p.hand.length+' in hand'}
     <div class="row">${slots(p)}</div></div>`).join('');
   let chip=S.low?'Play 7 or lower':(t&&t.r>0?'Beat '+cn(t)+' or higher':'Anything goes');
@@ -221,6 +250,10 @@ function render(){
   // pile: newest card on the left, the next few cards underneath peek out to the right
   const FAN=5,PEEK=20,fan=S.pile.slice(-FAN).reverse();
   const pileH=fan.length?`<div class="fan" style="width:${46+(fan.length-1)*PEEK}px">${fan.map((c,i)=>cardH(c,`style="left:${i*PEEK}px;z-index:${FAN-i}"`,i?'peek':'')).join('')}</div>`:'<div class="card empty"></div>';
+  const F=S.flipC,you=F&&F.name==='You';
+  const fl=F?`<div class="flipov"><div class="flipbox"><div class="flipwho">${F.name} ${you?'flip':'flips'} a face-down card…</div>
+    <div class="flipcard">${back('','face')}${cardH(F.c,'','face ff')}</div>
+    <div class="verdict ${F.good?'good':'bad'}">${F.good?cn(F.c)+' – it plays!':cn(F.c)+' – can’t play it. '+(you?'You pick':F.name+' picks')+' up the pile.'}</div></div></div>`:'';
   A.innerHTML=`<div class="opps n${S.pl.length-1}">${opps}</div>
   <div class="mid">
     <div>${S.deck.length?back():'<div class="card empty"></div>'}<small>deck ${S.deck.length}</small></div>
@@ -237,7 +270,7 @@ function render(){
       `<button data-a="pick" class="alt" ${mine&&S.pile.length?'':'disabled'}>Pick up pile</button>
        <button data-a="play" ${mine&&S.sel.length?'':'disabled'}>Play ${S.sel.length||''}</button>`}</div>
   </div>
-  ${S.over?`<div class="over"><div><h2>Game over</h2>${S.order.map((pi,k)=>`<p>${k+1}. ${S.pl[pi].name}${k===S.order.length-1?' – the shithead 💩':''}</p>`).join('')}<button data-a="menu">Play again</button></div></div>`:''}`;
+  ${S.over?`<div class="over"><div><h2>Game over</h2>${S.order.map((pi,k)=>`<p>${k+1}. ${S.pl[pi].name}${k===S.order.length-1?' – the shithead 💩':''}</p>`).join('')}<button data-a="menu">Play again</button></div></div>`:''}${fl}`;
 }
 
 $('app').addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(t)act(t.dataset.a,+t.dataset.i)});
