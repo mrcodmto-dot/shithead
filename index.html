@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shithead</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1f4d3a">
+<style>
+:root{--felt:#1f4d3a;--felt2:#17392b;--ivory:#f6f0e1;--ink:#1c1917;--ruby:#b3261e;--brass:#d9a441;--sel:#4cc2ff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%}
+body{background:radial-gradient(circle at 50% 30%,var(--felt),var(--felt2));color:var(--ivory);font:16px/1.4 system-ui,sans-serif;min-height:100dvh;padding:max(10px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom))}
+#app{max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:10px;min-height:calc(100dvh - 20px)}
+h1{font:italic 700 44px Georgia,serif;margin:24px 0 0;text-align:center}
+.sub{text-align:center;margin:0;opacity:.8}
+.rules{background:#0003;border-radius:10px;padding:12px 16px;font-size:14px}
+.rules li{margin:4px 0}
+.row{display:flex;gap:5px;justify-content:center;flex-wrap:wrap}
+.card{width:46px;height:66px;background:var(--ivory);color:var(--ink);border-radius:6px;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;font:700 19px/1.1 Georgia,serif;border:2px solid transparent;box-shadow:0 1px 3px #0007;flex:none;transition:transform .12s}
+.card.r{color:var(--ruby)}
+.card.back{background:repeating-linear-gradient(45deg,#7a1f1a,#7a1f1a 4px,#5e1511 4px,#5e1511 8px);border-color:var(--ivory)}
+.card.sel{border-color:var(--sel);transform:translateY(-10px)}
+.card.dim{opacity:.4}
+.card.sm{width:30px;height:43px;font-size:12px;border-radius:4px}
+.card.empty{background:none;box-shadow:none;border:2px dashed #fff4}
+.opp{background:#0003;border-radius:10px;padding:8px;text-align:center;font-size:14px}
+.opp.turn{outline:2px solid var(--brass)}
+.opp.out{opacity:.5}
+.opp .row{margin-top:6px}
+.mid{display:flex;justify-content:center;align-items:center;gap:22px;padding:8px 0}
+.mid small{display:block;text-align:center;font-size:12px;margin-top:3px;opacity:.8}
+.chip{background:var(--brass);color:var(--ink);border-radius:99px;padding:4px 12px;font-weight:600;font-size:14px;text-align:center}
+.msg{text-align:center;min-height:42px;font-size:15px}
+.me{margin-top:auto;display:flex;flex-direction:column;gap:12px;padding-top:8px}
+.me.turn .zone-h{color:var(--brass)}
+.zone-h{text-align:center;font-size:13px;opacity:.85}
+.btns{display:flex;gap:8px}
+button{flex:1;font:600 16px system-ui,sans-serif;padding:13px;border-radius:10px;border:0;background:var(--brass);color:var(--ink)}
+button.alt{background:#fff2;color:var(--ivory)}
+button:disabled{opacity:.35}
+.over{background:#000c;position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:20px}
+.over div{background:var(--felt2);border-radius:14px;padding:22px;width:100%;max-width:340px;display:flex;flex-direction:column;gap:12px}
+.over h2{margin:0;font:italic 700 28px Georgia,serif}
+.over p{margin:0}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+// ---- Rules (edit here) -------------------------------------------------
+const RK=['2','3','4','5','6','7','8','9','10','J','Q','K','A'];
+const SU=['♠','♥','♦','♣'];
+const SEVEN=5, EIGHT=6, TEN=8;                 // indexes into RK
+const WILD=r=>r===0||r===1||r===8;             // 2, 3, 10 can be played any time
+// 2 = low card anything beats. 3 = see-through (next player plays against the card beneath).
+// 10 = burns the pile and you go again. Four of a kind on top also burns.
+// 7 = next player plays 7 or lower (wilds still allowed). 8 = skips next player.
+// Every other card must be equal to or higher than the top card.
+// ------------------------------------------------------------------------
+
+let S=null, G=0;
+const $=id=>document.getElementById(id);
+const cn=c=>RK[c.r]+SU[c.s];
+const red=c=>c.s===1||c.s===2;
+
+function top(){for(let i=S.pile.length-1;i>=0;i--)if(S.pile[i].r!==1)return S.pile[i];return null}
+function ok(c){if(WILD(c.r))return true;if(S.low)return c.r<=SEVEN;const t=top();return !t||c.r>=t.r}
+function zone(p){return p.hand.length?'hand':p.up.length?'up':'down'}
+
+function newGame(n){
+  const d=[];for(let r=0;r<13;r++)for(let s=0;s<4;s++)d.push({r,s});
+  for(let i=d.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[d[i],d[j]]=[d[j],d[i]]}
+  const pl=[];
+  for(let i=0;i<=n;i++){
+    const p={name:i?'CPU '+i:'You',hand:[],up:[],down:[],out:false};
+    for(const k of ['down','up','hand'])for(let j=0;j<3;j++)p[k].push(d.pop());
+    if(i){const pool=[...p.hand,...p.up].sort((a,b)=>st(b)-st(a));p.up=pool.slice(0,3);p.hand=pool.slice(3)}
+    p.hand.sort((a,b)=>a.r-b.r);pl.push(p);
+  }
+  S={pl,deck:d,pile:[],low:false,turn:0,setup:true,ss:null,sel:[],order:[],over:false,msg:'Swap cards between your hand and face-up row, then start.',gid:++G};
+  render();
+}
+const st=c=>WILD(c.r)?20+c.r:c.r;
+
+function startPlay(){
+  let best=0,bv=99;
+  S.pl.forEach((p,i)=>p.hand.forEach(c=>{const v=WILD(c.r)?50:c.r;if(v<bv){bv=v;best=i}}));
+  S.setup=false;S.ss=null;S.turn=best;S.msg=(best?S.pl[best].name:'You')+' start'+(best?'s':'')+' (lowest card).';
+  render();queueAI();
+}
+
+function nextIdx(pi,sk){let i=pi,s=1+sk,n=S.pl.length;while(s>0){i=(i+1)%n;if(!S.pl[i].out)s--}return i}
+
+function play(pi,z,idxs){
+  const p=S.pl[pi];
+  const cards=[...idxs].sort((a,b)=>b-a).map(i=>p[z].splice(i,1)[0]);
+  const r=cards[0].r;
+  S.pile.push(...cards);
+  let m=p.name+' played '+cards.map(cn).join(' '),again=false,skips=0;
+  S.low=false;
+  const last4=S.pile.slice(-4);
+  if(r===TEN||(last4.length===4&&last4.every(c=>c.r===r))){S.pile=[];again=true;m+=' – pile burned, play again'}
+  else if(r===SEVEN){S.low=true;m+=' – next player must play 7 or lower'}
+  else if(r===EIGHT){skips=cards.length;m+=' – next player skipped'}
+  while(p.hand.length<3&&S.deck.length)p.hand.push(S.deck.pop());
+  S.msg=m;after(pi,again,skips);
+}
+function pickup(pi){
+  const p=S.pl[pi];p.hand.push(...S.pile);S.pile=[];S.low=false;
+  S.msg=p.name+' picked up the pile.';after(pi,false,0);
+}
+function flip(pi,i){
+  const p=S.pl[pi],c=p.down[i];
+  if(ok(c))return play(pi,'down',[i]);
+  p.down.splice(i,1);p.hand.push(c,...S.pile);S.pile=[];S.low=false;
+  S.msg=p.name+' flipped '+cn(c)+' and picked up the pile.';after(pi,false,0);
+}
+function after(pi,again,skips){
+  const p=S.pl[pi];S.sel=[];
+  S.pl.forEach(x=>x.hand.sort((a,b)=>a.r-b.r));
+  if(!p.out&&!p.hand.length&&!p.up.length&&!p.down.length){p.out=true;S.order.push(pi);S.msg+=' '+p.name+(pi?' is':' are')+' out!'}
+  const act=S.pl.filter(x=>!x.out);
+  if(act.length<2){if(act[0])S.order.push(S.pl.indexOf(act[0]));S.over=true;return render()}
+  S.turn=(again&&!p.out)?pi:nextIdx(pi,skips);
+  render();queueAI();
+}
+function queueAI(){
+  if(!S.turn||S.over)return;
+  const g=S.gid;setTimeout(()=>{if(g===S.gid)ai()},S.pl[0].out?300:950);
+}
+function ai(){
+  const pi=S.turn,p=S.pl[pi];
+  if(S.over||!pi||S.setup)return;
+  const z=zone(p);
+  if(z==='down')return flip(pi,Math.floor(Math.random()*p.down.length));
+  const c=p[z],valid=c.map((_,i)=>i).filter(i=>ok(c[i]));
+  if(!valid.length)return pickup(pi);
+  const cost=r=>r===TEN?30:r===1?25:r===0?20:r;
+  valid.sort((a,b)=>cost(c[a].r)-cost(c[b].r));
+  const r=c[valid[0]].r;
+  play(pi,z,valid.filter(i=>c[i].r===r));
+}
+
+function act(a,i){
+  if(a==='new')return newGame(i);
+  if(a==='menu'){S=null;return render()}
+  if(!S)return;
+  const me=S.pl[0];
+  if(S.setup){
+    if(a==='hand')S.ss=S.ss===i?null:i;
+    else if(a==='up'&&S.ss!==null){[me.hand[S.ss],me.up[i]]=[me.up[i],me.hand[S.ss]];S.ss=null;me.hand.sort((x,y)=>x.r-y.r)}
+    else if(a==='start')return startPlay();
+    return render();
+  }
+  if(S.over||S.turn!==0||me.out)return;
+  const z=zone(me);
+  if(a==='hand'||a==='up'){
+    if(a!==z)return;
+    const c=me[z][i];
+    if(S.sel.includes(i))S.sel=S.sel.filter(x=>x!==i);
+    else if(S.sel.length&&me[z][S.sel[0]].r===c.r)S.sel.push(i);
+    else S.sel=[i];
+    return render();
+  }
+  if(a==='down'&&z==='down')return flip(0,i);
+  if(a==='pick'&&S.pile.length)return pickup(0);
+  if(a==='play'&&S.sel.length){
+    if(!ok(me[z][S.sel[0]])){S.msg="Can't play that now – pick another card or pick up the pile.";S.sel=[];return render()}
+    play(0,z,S.sel);
+  }
+}
+
+function cardH(c,attr,cls){return `<div class="card ${red(c)?'r':''} ${cls||''}" ${attr||''}><span>${RK[c.r]}</span><span>${SU[c.s]}</span></div>`}
+const back=(attr,cls)=>`<div class="card back ${cls||''}" ${attr||''}></div>`;
+
+function render(){
+  const A=$('app');
+  if(!S){
+    A.innerHTML=`<h1>Shithead</h1><p class="sub">How many opponents?</p>
+    <div class="row">${[1,2,3].map(n=>`<button data-a="new" data-i="${n}" style="max-width:90px">${n}</button>`).join('')}</div>
+    <ul class="rules"><b>House rules</b>
+    <li>2, 3 and 10 can be played on anything.</li>
+    <li>2 resets: anything beats it. 3 is see-through. 10 burns the pile and you go again.</li>
+    <li>7: the next player must play 7 or lower (2, 3 and 10 still work).</li>
+    <li>8: the next player is skipped.</li>
+    <li>7 and 8 must beat the top card like any normal card.</li>
+    <li>Four of a kind also burns the pile. Last player holding cards is the shithead.</li></ul>`;
+    return;
+  }
+  const me=S.pl[0],z=zone(me),mine=!S.setup&&!S.over&&S.turn===0&&!me.out,t=top();
+  const opps=S.pl.slice(1).map((p,k)=>`<div class="opp ${S.turn===k+1&&!S.setup&&!S.over?'turn':''} ${p.out?'out':''}">${p.name}${p.out?' – out':' – '+p.hand.length+' in hand'}
+    <div class="row">${p.down.map(()=>back('','sm')).join('')}${p.up.map(c=>cardH(c,'','sm')).join('')}</div></div>`).join('');
+  let chip=S.low?'Play 7 or lower':(t&&t.r>0?'Beat '+cn(t)+' or higher':'Anything goes');
+  const cls=(c,zn,i)=>{
+    if(S.setup)return zn==='hand'&&S.ss===i?'sel':'';
+    if(zn===z&&S.sel.includes(i))return 'sel';
+    return (zn!==z||(mine&&!ok(c)))?'dim':'';
+  };
+  const hint=S.setup?'Tap a hand card, then a face-up card to swap':mine?(z==='down'?'Tap a face-down card to flip it':'Your turn – tap cards of one rank'):S.over||me.out?'':S.pl[S.turn].name+' is playing…';
+  A.innerHTML=`${opps}
+  <div class="mid">
+    <div>${S.deck.length?back():'<div class="card empty"></div>'}<small>deck ${S.deck.length}</small></div>
+    <div>${S.pile.length?cardH(S.pile[S.pile.length-1]):'<div class="card empty"></div>'}<small>pile ${S.pile.length}</small></div>
+  </div>
+  <div class="chip">${chip}</div>
+  <div class="msg">${S.msg}</div>
+  <div class="me ${mine?'turn':''}">
+    <div class="zone-h">${hint}</div>
+    <div class="row">${me.down.map((_,i)=>back(`data-a="down" data-i="${i}"`,z==='down'?'':'dim')).join('')}</div>
+    <div class="row">${me.up.map((c,i)=>cardH(c,`data-a="up" data-i="${i}"`,cls(c,'up',i))).join('')}</div>
+    <div class="row" style="padding-top:8px">${me.hand.map((c,i)=>cardH(c,`data-a="hand" data-i="${i}"`,cls(c,'hand',i))).join('')}</div>
+    <div class="btns">${S.setup?'<button data-a="start">Start game</button>':
+      `<button data-a="pick" class="alt" ${mine&&S.pile.length?'':'disabled'}>Pick up pile</button>
+       <button data-a="play" ${mine&&S.sel.length?'':'disabled'}>Play ${S.sel.length||''}</button>`}</div>
+  </div>
+  ${S.over?`<div class="over"><div><h2>Game over</h2>${S.order.map((pi,k)=>`<p>${k+1}. ${S.pl[pi].name}${k===S.order.length-1?' – the shithead 💩':''}</p>`).join('')}<button data-a="menu">Play again</button></div></div>`:''}`;
+}
+
+$('app').addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(t)act(t.dataset.a,+t.dataset.i)});
+render();
+try{if('serviceWorker' in navigator)navigator.serviceWorker.register('shithead-sw.js').catch(()=>{})}catch(e){}
+</script>
+</body>
+</html>
