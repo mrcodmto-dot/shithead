@@ -33,7 +33,11 @@ h1{font:italic 700 44px Georgia,serif;margin:24px 0 0;text-align:center}
 .opp.turn{outline:2px solid var(--brass)}
 .opp.out{opacity:.5}
 .opp .row{margin-top:4px;gap:6px}
-.mid{display:flex;justify-content:center;align-items:center;gap:22px;padding:8px 0}
+.mid{display:flex;justify-content:flex-start;align-items:flex-start;gap:30px;padding:8px 6px}
+.fan{position:relative;height:66px}
+.fan .card{position:absolute;top:0}
+.fan .card.peek{align-items:flex-end;padding-right:4px;font-size:13px}
+.pilewrap small{text-align:left}
 .mid small{display:block;text-align:center;font-size:12px;margin-top:3px;opacity:.8}
 .chip{background:var(--brass);color:var(--ink);border-radius:99px;padding:4px 12px;font-weight:600;font-size:14px;text-align:center}
 .msg{text-align:center;min-height:42px;font-size:15px}
@@ -209,10 +213,13 @@ function render(){
     return (zn!==z||(mine&&!ok(c)))?'dim':'';
   };
   const hint=S.setup?'Tap a hand card, then a face-up card to swap':mine?(z==='down'?'Tap a face-down card to flip it':'Your turn – tap cards of one rank'):S.over||me.out?'':S.pl[S.turn].name+' is playing…';
+  // pile: newest card on the left, the next few cards underneath peek out to the right
+  const FAN=5,PEEK=20,fan=S.pile.slice(-FAN).reverse();
+  const pileH=fan.length?`<div class="fan" style="width:${46+(fan.length-1)*PEEK}px">${fan.map((c,i)=>cardH(c,`style="left:${i*PEEK}px;z-index:${FAN-i}"`,i?'peek':'')).join('')}</div>`:'<div class="card empty"></div>';
   A.innerHTML=`<div class="opps n${S.pl.length-1}">${opps}</div>
   <div class="mid">
     <div>${S.deck.length?back():'<div class="card empty"></div>'}<small>deck ${S.deck.length}</small></div>
-    <div>${S.pile.length?cardH(S.pile[S.pile.length-1]):'<div class="card empty"></div>'}<small>pile ${S.pile.length}</small></div>
+    <div class="pilewrap">${pileH}<small>pile ${S.pile.length}</small></div>
   </div>
   <div class="chip">${chip}</div>
   <div class="msg">${S.msg}</div>
