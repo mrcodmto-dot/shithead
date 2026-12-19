@@ -1,7 +1,7 @@
 const CACHE = 'shithead-v1';
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./shithead.html'])).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./index.html'])).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
