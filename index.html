@@ -111,11 +111,12 @@ function play(pi,z,idxs){
   const r=cards[0].r;
   S.pile.push(...cards);
   let m=p.name+' played '+cards.map(cn).join(' '),again=false,skips=0;
-  S.low=false;
+  const wasLow=S.low;S.low=false;
   const last4=S.pile.slice(-4);
   if(r===TEN||(last4.length===4&&last4.every(c=>c.r===r))){S.pile=[];again=true;m+=' – pile burned, play again'}
   else if(r===SEVEN){S.low=true;m+=' – next player must play 7 or lower'}
   else if(r===EIGHT){skips=cards.length;m+=' – next player skipped'}
+  else if(r===1&&wasLow){S.low=true;m+=' – see-through, next player still must play 7 or lower'}
   while(p.hand.length<3&&S.deck.length)p.hand.push(S.deck.pop());
   S.msg=m;after(pi,again,skips);
 }
