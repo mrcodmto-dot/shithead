@@ -64,8 +64,8 @@ const $=id=>document.getElementById(id);
 const cn=c=>RK[c.r]+SU[c.s];
 const red=c=>c.s===1||c.s===2;
 
-function top(){for(let i=S.pile.length-1;i>=0;i--)if(S.pile[i].r!==1)return S.pile[i];return null}
-function ok(c){if(WILD(c.r))return true;if(S.low)return c.r<=SEVEN;const t=top();return !t||c.r>=t.r}
+function topCard(){for(let i=S.pile.length-1;i>=0;i--)if(S.pile[i].r!==1)return S.pile[i];return null}
+function ok(c){if(WILD(c.r))return true;if(S.low)return c.r<=SEVEN;const t=topCard();return !t||c.r>=t.r}
 function zone(p){return p.hand.length?'hand':p.up.length?'up':'down'}
 
 function newGame(n){
@@ -138,7 +138,8 @@ function ai(){
   if(!valid.length)return pickup(pi);
   const cost=r=>r===TEN?30:r===1?25:r===0?20:r;
   valid.sort((a,b)=>cost(c[a].r)-cost(c[b].r));
-  const r=c[valid[0]].r;
+  // mostly play the cheapest card, sometimes mix it up so computer-only endgames can't loop forever
+  const r=c[Math.random()<.2?valid[Math.floor(Math.random()*valid.length)]:valid[0]].r;
   play(pi,z,valid.filter(i=>c[i].r===r));
 }
 
@@ -177,8 +178,8 @@ const back=(attr,cls)=>`<div class="card back ${cls||''}" ${attr||''}></div>`;
 function render(){
   const A=$('app');
   if(!S){
-    A.innerHTML=`<h1>Shithead</h1><p class="sub">How many opponents?</p>
-    <div class="row">${[1,2,3].map(n=>`<button data-a="new" data-i="${n}" style="max-width:90px">${n}</button>`).join('')}</div>
+    A.innerHTML=`<h1>Shithead</h1><p class="sub">How many players? (you + computers)</p>
+    <div class="row">${[1,2,3].map(n=>`<button data-a="new" data-i="${n}" style="max-width:90px">${n+1}</button>`).join('')}</div>
     <ul class="rules"><b>House rules</b>
     <li>2, 3 and 10 can be played on anything.</li>
     <li>2 resets: anything beats it. 3 is see-through. 10 burns the pile and you go again.</li>
@@ -188,7 +189,7 @@ function render(){
     <li>Four of a kind also burns the pile. Last player holding cards is the shithead.</li></ul>`;
     return;
   }
-  const me=S.pl[0],z=zone(me),mine=!S.setup&&!S.over&&S.turn===0&&!me.out,t=top();
+  const me=S.pl[0],z=zone(me),mine=!S.setup&&!S.over&&S.turn===0&&!me.out,t=topCard();
   const opps=S.pl.slice(1).map((p,k)=>`<div class="opp ${S.turn===k+1&&!S.setup&&!S.over?'turn':''} ${p.out?'out':''}">${p.name}${p.out?' – out':' – '+p.hand.length+' in hand'}
     <div class="row">${p.down.map(()=>back('','sm')).join('')}${p.up.map(c=>cardH(c,'','sm')).join('')}</div></div>`).join('');
   let chip=S.low?'Play 7 or lower':(t&&t.r>0?'Beat '+cn(t)+' or higher':'Anything goes');
