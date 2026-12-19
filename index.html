@@ -68,6 +68,9 @@ const WILD=r=>r===0||r===1||r===8;             // 2, 3, 10 can be played any tim
 // Every other card must be equal to or higher than the top card.
 // ------------------------------------------------------------------------
 
+// Computer player names. Each game picks a random few from this list (add more any time).
+const NAMES=['Tony Soprano','Pickle Rick','Sterling Archer','Turtle','Elrond','Aldo Raine','James Bond','Philomena Cunk','Marilyn Monroe'];
+
 let S=null, G=0;
 const $=id=>document.getElementById(id);
 const cn=c=>RK[c.r]+SU[c.s];
@@ -80,9 +83,10 @@ function zone(p){return p.hand.length?'hand':p.up.length?'up':'down'}
 function newGame(n){
   const d=[];for(let r=0;r<13;r++)for(let s=0;s<4;s++)d.push({r,s});
   for(let i=d.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[d[i],d[j]]=[d[j],d[i]]}
-  const pl=[];
+  const pl=[],nm=[...NAMES];
+  for(let i=nm.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[nm[i],nm[j]]=[nm[j],nm[i]]}
   for(let i=0;i<=n;i++){
-    const p={name:i?'CPU '+i:'You',hand:[],up:[],down:[],out:false};
+    const p={name:i?(nm[i-1]||'CPU '+i):'You',hand:[],up:[],down:[],out:false};
     for(const k of ['down','up','hand'])for(let j=0;j<3;j++)p[k].push(d.pop());
     if(i){const pool=[...p.hand,...p.up].sort((a,b)=>st(b)-st(a));p.up=pool.slice(0,3);p.hand=pool.slice(3)}
     p.hand.sort((a,b)=>a.r-b.r);pl.push(p);
